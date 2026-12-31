@@ -1,0 +1,7 @@
+# Commands Codex may run without asking. An allow rule also runs the command OUTSIDE
+# the sandbox — the gate needs that to reach databases and ports.
+prefix_rule(pattern = ["bash", "harness/validate.sh"], decision = "allow")
+prefix_rule(pattern = ["bash", "harness/validate-workflow.sh"], decision = "allow")
+prefix_rule(pattern = ["bash", "harness/sync-agents.sh"], decision = "allow")
+prefix_rule(pattern = ["bash", "harness/check-mockup.sh"], decision = "allow")
+prefix_rule(pattern = ["bash", "harness/split-mockup.sh"], decision = "allow")

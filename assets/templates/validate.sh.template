@@ -111,7 +111,7 @@ wired() { [ "$n" -gt 0 ] || { printf '  ✗ %s: no checks wired\n' "$1"; fail=1;
 
 printf '=== 0. Harness integrity ===\n'
 # Pattern is escaped so this line never matches itself.
-left=$(grep -rlE '\{\{[A-Z0-9_]+\}\}' SPEC.md RULES.md CLAUDE.md harness docs .github/workflows 2>/dev/null)
+left=$(grep -rlE '\{\{[A-Z0-9_]+\}\}' SPEC.md RULES.md CLAUDE.md AGENTS.md harness docs .github/workflows 2>/dev/null)
 [ -z "$left" ] && ok "no unfilled placeholders" || bad "unfilled placeholders in: $(echo $left)"
 n=0
 

@@ -1,6 +1,6 @@
 {
   "name": "cs4dev",
-  "description": "Harness-first scaffolding for Claude Code projects.",
+  "description": "Harness-first scaffolding for Claude Code, Codex and Antigravity projects.",
   "owner": {
     "name": "cs4dev"
   },

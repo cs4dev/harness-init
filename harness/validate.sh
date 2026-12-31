@@ -170,6 +170,62 @@ printf -- '---\nname: developer\n---\nmine\n' > "$d/.claude/agents/developer.md"
 expect fail "user's own same-named agent is not overwritten" bash "$d/harness/sync-agents.sh"
 grep -q '^mine$' "$d/.claude/agents/developer.md" && ok "user agent left intact" || bad "user agent overwritten"
 
+printf '\n=== E2. Codex + Antigravity ===\n'
+expect fail "scaffold rejects an unknown tool" bash scripts/scaffold.sh "$TMP/f1" demo cursor
+[ ! -e "$TMP/f1/.codex" ] && [ ! -e "$TMP/f1/.agents" ] && ok "claude-only scaffold writes no other tool's files" || bad "claude-only scaffold leaked other tools' files"
+d="$TMP/f2"; mkdir -p "$d"
+expect pass "scaffold for all three tools" bash scripts/scaffold.sh "$d" demo claude,codex,antigravity
+expect pass "all three pass --check" bash "$d/harness/sync-agents.sh" --check
+python3 - "$d" <<'PY' && ok "codex agents: valid TOML, tier models, contract pointer" || bad "codex agents malformed"
+import sys, glob, os
+try: import tomllib
+except ImportError: sys.exit(0)  # python < 3.11 (stock macOS): the other checks still run
+fs = glob.glob(sys.argv[1] + "/.codex/agents/*.toml"); assert len(fs) == 6
+for f in fs:
+    a = tomllib.load(open(f, "rb")); r = os.path.basename(f)[:-5]
+    assert a["name"] == r and a["model"].startswith("gpt-") and f"roles/{r}.md" in a["developer_instructions"]
+PY
+expect pass "hook files are valid JSON" python3 -c 'import json,sys; [json.load(open(p)) for p in sys.argv[1:]]' "$d/.codex/hooks.json" "$d/.agents/harness-guard/hooks.json"
+grep -q '^hooks: \["../harness-guard"\]$' "$d/.agents/agents/qa-tester.md" && ! grep -q '^hooks:' "$d/.agents/agents/developer.md" \
+  && ok "antigravity: judges guarded, developer not" || bad "antigravity guard wiring wrong"
+grep -q '"write_file"' "$d/.agents/agents/developer.md" && ok "antigravity agents list write tools" || bad "antigravity agents are read-only"
+# cguard <want> <agent_type> <patch, \n-escaped> — an apply_patch call as Codex sends it.
+cguard() {
+  local want=$1 role=$2 rc
+  printf '{"agent_type":"%s","cwd":"%s","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\\n%s\\n*** End Patch"}}' "$role" "$d" "$3" \
+    | bash "$d/harness/guard-artifact-write.sh" codex >/dev/null 2>&1; rc=$?
+  [ "$rc" = "$([ "$want" = allow ] && echo 0 || echo 2)" ] && ok "codex guard ${want}s $role: $3" || bad "codex guard $role '$3': exit $rc, wanted $want"
+}
+cguard allow code-reviewer '*** Add File: docs/tasks/T-001/review.md\n+ok'
+cguard allow code-reviewer '*** Add File: docs/tasks/T-001/review.md\n+*** Update File: src/app.ts'
+cguard block code-reviewer '*** Update File: src/app.ts\n+x'
+cguard block qa-tester     '*** Add File: docs/tasks/T-001/a.md\n+ok\n*** Delete File: src/app.ts'
+cguard block qa-tester     '*** Update File: docs/tasks/T-001/a.md\n*** Move to: src/app.ts'
+cguard block code-reviewer '*** Add File: docs/tasks/../../src/a.ts\n+x'
+cguard block code-reviewer 'no file header'
+cguard allow developer     '*** Update File: src/app.ts\n+x'
+cguard allow ''            '*** Update File: src/app.ts\n+x'
+# aguard <want> <path> — Antigravity: a JSON decision, always exit 0 (non-zero fails open).
+aguard() {
+  local got; got=$(printf '{"toolCall":{"args":{"Content":"\\"Path\\":\\"docs/tasks/x\\"","Path":"%s"},"name":"write_file"}}' "$2" \
+    | bash "$d/harness/guard-artifact-write.sh" antigravity \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["decision"])' 2>/dev/null)
+  [ "$got" = "$1" ] && ok "antigravity guard: $1 ${2#$d/}" || bad "antigravity guard on ${2#$d/}: '$got', wanted $1"
+}
+aguard allow "$d/docs/tasks/T-001/review.md"
+aguard deny  "$d/src/app.ts"
+aguard deny  "$d/docs/tasks/../src/app.ts"
+printf '{"hooks":{}}\n' > "$d/.codex/hooks.json"
+expect fail "a codex hooks.json without the guard fails the gate" bash "$d/harness/validate-workflow.sh"
+expect fail "sync does not overwrite the user's hooks.json" bash "$d/harness/sync-agents.sh"
+[ "$(cat "$d/.codex/hooks.json")" = '{"hooks":{}}' ] && ok "user hooks.json left intact" || bad "user hooks.json overwritten"
+edit "$d/harness/workflow/workflow.yaml" 's/^agent_tools: .*/agent_tools: [claude]/'
+expect fail "agents of a dropped tool are drift" bash "$d/harness/sync-agents.sh" --check
+expect pass "re-sync removes them" bash "$d/harness/sync-agents.sh"
+ls "$d/.codex/agents"/*.toml >/dev/null 2>&1 && bad "dropped tool's agents remain" || ok "dropped tool's agents gone"
+edit "$d/harness/workflow/workflow.yaml" '/^agent_tools:/d'
+expect pass "no agent_tools line (pre-2.7 workflow) → claude" bash "$d/harness/sync-agents.sh" --check
+
 printf '\n=== F. check-mockup.sh ===\n'
 d="$TMP/g1"; fresh "$d"; mk="$d/docs/tasks/T-001/mockup.html"; sp="$d/docs/tasks/T-001/spec.md"
 mkdir -p "$d/docs/tasks/T-001" "$d/docs/personas"
@@ -295,6 +351,7 @@ expect pass "$st is valid JSON" python3 -c 'import json,sys; json.load(open(sys.
 for s in validate.sh $(cd assets && ls *.sh); do
   [ "$s" = guard-artifact-write.sh ] && continue
   grep -qF "\"Bash(bash harness/$s:*)\"" "$st" && ok "allow rule for harness/$s" || bad "no allow rule for harness/$s in $st"
+  grep -qF "\"harness/$s\"" assets/templates/codex.rules.template && ok "codex rule for harness/$s" || bad "no codex rule for harness/$s"
 done
 # A rule matches one command text, so shipped docs must invoke scripts one way only:
 # `bash harness/<x>.sh …` — never ./, a bare path with args, a cd, a chain or a pipe.
@@ -311,11 +368,13 @@ for p in $(grep -oE '(assets|scripts|references)/[A-Za-z0-9_./-]+' skills/init/S
 done
 
 printf '\n=== H. Plugin packaging + version stamps ===\n'
-for j in .claude-plugin/plugin.json .claude-plugin/marketplace.json; do
+for j in .claude-plugin/plugin.json .claude-plugin/marketplace.json plugin.json; do
   expect pass "$j is valid JSON" python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$j"
 done
 ver=$(python3 -c 'import json; print(json.load(open(".claude-plugin/plugin.json")).get("version",""))' 2>/dev/null)
 printf '%s' "$ver" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' && ok "plugin.json version is semver ($ver)" || bad "plugin.json version not semver: '$ver'"
+[ "$(python3 -c 'import json; print(json.load(open("plugin.json"))["version"])' 2>/dev/null)" = "$ver" ] \
+  && ok "plugin.json (Codex, Antigravity) has the same version" || bad "root plugin.json version differs from .claude-plugin/plugin.json ($ver)"
 python3 - <<'PY' && ok "marketplace lists harness at ./, no duplicate version" || bad "marketplace.json entry wrong (source ./, no version — plugin.json owns it)"
 import json; m = json.load(open(".claude-plugin/marketplace.json"))
 e = [p for p in m["plugins"] if p["name"] == "harness"]
@@ -328,7 +387,7 @@ if command -v claude >/dev/null 2>&1; then
 else bad "claude CLI not on PATH — needed for plugin validate (npm i -g @anthropic-ai/claude-code)"; fi
 # A release tag must name exactly what a cache copy of that version contains.
 if git rev-parse -q --verify "refs/tags/v$ver" >/dev/null; then
-  git diff --quiet "v$ver" -- skills assets scripts references .claude-plugin \
+  git diff --quiet "v$ver" -- skills assets scripts references .claude-plugin plugin.json \
     && ok "shipped files unchanged since v$ver" \
     || bad "shipped files changed since tag v$ver — bump version in plugin.json"
 else ok "v$ver not tagged yet (CI tags it on main)"; fi

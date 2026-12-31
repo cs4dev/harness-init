@@ -23,6 +23,33 @@ description: >
 
 # harness-init — scaffold a Level-3 harness
 
+## Which tool is running this
+This skill runs in Claude Code, Codex and Antigravity. The text below uses Claude Code's
+names; on another tool, substitute from your column.
+
+The plugin root is `${CLAUDE_PLUGIN_ROOT}`. If that still reads as an unexpanded variable
+(Codex, Antigravity), the plugin root is two directories above this SKILL.md: write that
+absolute path in every command below.
+
+| | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| invoke | `/harness:init …` | `$harness:init …` | ask for "harness init …" |
+| `<tools>`, the scaffold argument | `claude` | `codex` | `antigravity` |
+| AskUserQuestion | that tool | your user-input tool, else ask in chat and wait | `ask_question` |
+| index file | `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` |
+| role agents | `.claude/agents/*.md` | `.codex/agents/*.toml` | `.agents/agents/*.md` |
+| pre-approved commands | `.claude/settings.json` | `.codex/rules/harness.rules` | no project file: see 3a item 9 |
+| restart, keep the chat | `claude --continue` | `codex resume` | `agy --continue` |
+
+Ask whether teammates use another of these tools. If so pass a comma-separated list
+(`claude,codex`) and produce each tool's files. With both index files, `AGENTS.md` holds
+the content and `CLAUDE.md` is the single line `@AGENTS.md`.
+
+Codex keeps `.codex/` and `.agents/` read-only in its sandbox: run scaffold.sh and
+sync-agents.sh, and write files there, with an approval request to run outside it.
+Codex also skips `.codex/hooks.json` until the human trusts it: tell them to trust the
+project, then review the harness hook in `/hooks`. Until they do, the write guard is off.
+
 ## Invocation
 `/harness:init [project type + tech stack]` — the argument is free text from the
 human, e.g. `/harness:init web app, pnpm monorepo + Fastify + tRPC + React 19` or
@@ -61,9 +88,9 @@ file's directory and not to the user's project.
 - `assets/roles/*.md` — 7 role contracts (pm, requirements-analyst, solution-architect,
   ux-designer, developer, code-reviewer, qa-tester), generic, use VERBATIM.
 - `assets/validate-workflow.sh` — workflow↔contracts sync gate, generic, use VERBATIM (chmod +x).
-- `assets/sync-agents.sh` — renders `.claude/agents/<role>.md` from workflow.yaml (model
+- `assets/sync-agents.sh` — renders each tool's role agents from workflow.yaml (model
   from the tier; judge roles get the write guard hook); `--check` runs inside the
-  workflow gate. `assets/guard-artifact-write.sh` — that PreToolUse hook: judge roles
+  workflow gate. `assets/guard-artifact-write.sh` — that pre-tool hook: judge roles
   may write only under `docs/tasks/`. Both VERBATIM.
 - `assets/check-mockup.sh` — the mockup gate (self-contained, persona exists, every
   screen reachable; once the spec exists, every `AC-n` tagged `[screen: <id>]` or
@@ -82,9 +109,10 @@ file's directory and not to the user's project.
   task, context, resume, persona): instantiate by filling `{{PLACEHOLDERS}}`.
   `assets/templates/settings.json.template` → the project's `.claude/settings.json`:
   allow rules for every harness script plus read-only git (step 3a item 9).
+  `assets/templates/codex.rules.template` → `.codex/rules/harness.rules`, the same for Codex.
 - `scripts/version.sh` — computes the `.harness-version` stamp (release tag, or commit
   SHA in a dev clone) and materializes a stamp's assets as upgrade's merge base.
-- `scripts/scaffold.sh <target> <project-name>` — copies every verbatim asset plus the
+- `scripts/scaffold.sh <target> <project-name> <tools>` — copies every verbatim asset plus the
   fixed doc templates, chmods, stamps `.harness-version`, runs the workflow-sync gate.
   Never clobbers. NEVER Read+Write a verbatim asset by hand — run this.
 
@@ -152,9 +180,9 @@ The human shapes the app in static HTML first; nothing that is expensive to chan
 (stack scaffolder, dependency installs, walking skeleton, frozen SPEC/RULES) exists
 until they approve it. A Rust/Tauri/React skeleton built before anyone saw a screen is
 the failure this step prevents.
-1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.sh" <repo> "<project name>"` now — it
+1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.sh" <repo> "<project name>" <tools>` now — it
    only copies harness machinery (workflow, roles, check-mockup.sh, mockup starter),
-   no stack. Tell the human to restart Claude Code before the first task (step 4).
+   no stack. Tell the human to restart the tool before the first task (step 4).
    Write `.claude/settings.json` now too (step 3a item 9, harness rules only), so the
    mockup scripts below don't prompt; 3a adds the stack's commands.
 2. **Personas (step 0):** write `docs/personas/<slug>.md` per Q5 persona from
@@ -183,10 +211,10 @@ Only `validate.sh` depends on anything (it needs the skeleton/commands to exist)
 every other file is independent once the sign-off is in. So:
 
 **3a. First message after sign-off — all of these as parallel tool calls:**
-- `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.sh" <repo> "<project name>"` (GUI client:
+- `bash "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.sh" <repo> "<project name>" <tools>` (GUI client:
   already ran in 2b — skip) — workflow.yaml,
   roles/, validate-workflow.sh (repo root = its parent's parent), task-board,
-  resume.md, docs/tasks/, sync-agents.sh + guard (and runs it: `.claude/agents/`),
+  resume.md, docs/tasks/, sync-agents.sh + guard (and runs it: the role agents),
   the `.harness-version` stamp (skipped and reported when no valid stamp exists, e.g.
   a dev clone with dirty `assets/` — upgrade then falls back to a 2-way diff). Report its skips; an existing file it skipped needs a manual merge.
 - **Empty repo → start the walking skeleton now, in the background**
@@ -226,7 +254,8 @@ every other file is independent once the sign-off is in. So:
      same `bash harness/validate.sh`. Gate fails on missing prerequisites, so CI must
      provide them (service containers, generated .env). Skip this file only if the
      repo has no GitHub remote AND the user declines; otherwise generate it.
-  8. `CLAUDE.md` from template (merge with any existing content — read it first).
+  8. The index file (`CLAUDE.md` / `AGENTS.md`, see the tool table) from
+     `templates/CLAUDE.template.md` (merge with any existing content — read it first).
   9. `.claude/settings.json` from `templates/settings.json.template` — pre-approves the
      harness's own commands so every gate run doesn't stop for a permission prompt.
      Append one `Bash(<cmd>:*)` rule per Q4 command (typecheck/lint/test/build/run,
@@ -238,6 +267,11 @@ every other file is independent once the sign-off is in. So:
      Limits to tell the human: project rules apply only once the folder is trusted,
      and an org's managed setting `allowManagedPermissionRulesOnly` ignores them
      (then their admins must add the rules to managed settings).
+     **Codex:** write `.codex/rules/harness.rules` from `templates/codex.rules.template`
+     instead, one `prefix_rule` per command, each command word its own string. An allow
+     rule also takes the command out of the sandbox: say so in the sign-off summary.
+     **Antigravity:** no project file is documented. List the commands and tell the human to
+     allow them at Project scope in `/permissions`.
 
 **3b. Skeleton + gate (sequential — needs 3a done).**
 - **Empty repo → walking skeleton.** The gate never skips, so an empty repo gets the
@@ -254,7 +288,7 @@ every other file is independent once the sign-off is in. So:
   C (one grep per mechanically-checkable rule), D (calls validate-workflow.sh).
   chmod +x. The template FAILS until it is really filled: each category ends in
   `wired <cat>` (zero checks there = FAIL), and section 0 fails on any `{{…}}` left in
-  SPEC/RULES/CLAUDE/harness/docs/CI — delete unused example lines, don't leave them.
+  SPEC/RULES/CLAUDE/AGENTS/harness/docs/CI — delete unused example lines, don't leave them.
 - Iterate with `bash harness/validate.sh --no-boot` until green (fix what each failure names,
   re-run — don't re-run the whole gate to check a one-line fix that a single command
   proves). Then run the FULL gate ONCE: **it must pass on the clean scaffold before
@@ -263,8 +297,8 @@ every other file is independent once the sign-off is in. So:
 **3c.** Suggest a git commit ("harness: Level-3 scaffold") — the user decides.
 
 ### 4. Teach the loop (tell the user, briefly)
-- **Restart Claude Code before the first task.** Claude Code reads `.claude/agents/`
-  only at session start, so the role sub-agents this scaffold just wrote don't exist
+- **Restart the tool before the first task.** Claude Code reads `.claude/agents/`
+  only at session start (do the same on Codex and Antigravity), so the role sub-agents this scaffold just wrote don't exist
   in this session yet; spawning one fails with `Agent type '<role>' not found`.
   `claude --continue` restarts and keeps the conversation.
 - Every session starts with `harness/skills/resume.md`: git state → task-board →
@@ -273,7 +307,7 @@ every other file is independent once the sign-off is in. So:
   picks the SIMPLEST track that fits (mechanical rules in pm.md — solo for trivial
   mechanical changes, fast is the DEFAULT, full only on an explicit trigger;
   promote-never-demote), then routes one ISOLATED sub-agent per stage by role name
-  (`subagent_type: code-reviewer` …) with NO `model` param — `.claude/agents/<role>.md`
+  (`subagent_type: code-reviewer` …) with NO `model` param — the role's agent file
   carries the tier's model and the judges' write guard (`tier_models` change →
   re-run `bash harness/sync-agents.sh`; the gate fails until you do); each reads
   `harness/context.md` first plus its contract's inputs and writes its artifact.
