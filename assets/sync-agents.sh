@@ -32,7 +32,9 @@ list() { grep -E "^$1:" "$WF" | sed -E 's/#.*//; s/.*\[(.*)\].*/\1/' | tr ',' '\
 guarded=$(list artifact_only_roles)
 is_guarded() { printf '%s\n' "$guarded" | grep -qx "$1"; }
 # A workflow.yaml from before agent_tools existed is a Claude Code project.
-tools=$(list agent_tools); [ -n "$tools" ] || tools=claude
+# An empty list (agent_tools: []) means no sub-agents: nothing is rendered.
+tools=$(list agent_tools); grep -q '^agent_tools:' "$WF" || tools=claude
+[ -n "$tools" ] || printf '=== Sub-agents: none (agent_tools: []) — the main session plays every role ===\n'
 
 out_dir()  { case "$1" in claude) echo .claude/agents ;; codex) echo .codex/agents ;; antigravity) echo .agents/agents ;; esac; }
 ext()      { [ "$1" = codex ] && echo toml || echo md; }

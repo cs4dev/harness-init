@@ -1,322 +1,270 @@
-<p align="center">
-  <img src="assets/logo.svg" width="120" alt="harness-init">
-</p>
+<img align="right" src="assets/logo.svg" width="80" alt="End user, product manager, designer, software engineer, QA, security and operations sharing one validation gate">
 
-<h1 align="center">harness-init</h1>
+# harness-init
 
-<p align="center"><em>A task is done when the gate exits 0, not when someone says it is.</em></p>
+**A task is done when `bash harness/validate.sh` exits 0.**
 
-<p align="center">
-  <b>Claude Code</b> · <b>Codex</b> · <b>Antigravity</b> (the successor to Gemini CLI)
-</p>
+You own the harness, the AI writes the code. The `harness` plugin for Claude Code, Codex
+and Antigravity turns your approved scope and rules into a project workflow with one
+validation script. Git keeps the decisions and task history. Your team and CI run the same checks.
 
-`harness` is a plugin for AI coding tools. Its one skill, `init`, adds a harness to any
-project. A harness is the set of files that keeps AI-written code honest:
-
-- **SPEC.md**: the v1 scope, frozen after you sign it off.
-- **RULES.md**: about 10 red lines the code must never cross.
-- **harness/validate.sh**: one gate script that decides whether work is done.
-- **A multi-agent workflow**: role sub-agents (analyst, developer, reviewer, QA, …) that
-  pass each task along a fixed relay.
-
-The idea behind it: **you own the harness, the AI writes the code.** The harness lives in
-git, not in chat memory, so it outlasts any single session, and any single tool.
+Role agents (analyst, architect, UX designer, developer, reviewer and QA) hand each task
+along. The reviewer and QA judge the developer's work but never fix it themselves.
 
 ## Install
 
-**Claude Code** (2.1.275 or later), in a session:
+Pick your tool, then restart it. Gemini CLI itself is unsupported.
 
-```
+**Claude Code** (2.1.275 or later) · Run in a session
+
+```text
 /plugin install harness --marketplace cs4dev/harness-init
 ```
 
-or from the shell:
+<details>
+<summary>Install Claude Code’s plugin from the shell or share it with the project</summary>
 
 ```sh
 claude plugin marketplace add cs4dev/harness-init
-claude plugin install harness@cs4dev     # add --scope project to share it via the repo
+claude plugin install harness@cs4dev
 ```
 
-**Codex:**
+Add `--scope project` to the second command to share the plugin through the repo.
+
+</details>
+
+**Codex** · Run in a shell
 
 ```sh
 codex plugin marketplace add cs4dev/harness-init
 codex plugin add harness@cs4dev
 ```
 
-**Antigravity:**
+**Antigravity** · Run in a shell
 
 ```sh
 agy plugin install https://github.com/cs4dev/harness-init
 ```
 
-Then restart the tool. Gemini CLI itself is not supported: Google moved individual users
-to Antigravity in June 2026.
-
 ## Quick start
 
-Run the skill once per project, in the project's root. In Claude Code:
+Open the project root and run the skill once. After setup, **restart before the first
+task** to load the role agents. Skip this restart if you chose no sub-agents.
 
-```
-/harness:init web app, pnpm monorepo + Fastify + tRPC + React 19
-/harness:init CLI tool in Go
-/harness:init                 # existing repo: it detects the stack and asks you to confirm
-```
+| Tool | Start setup | Restart and keep the chat |
+|---|---|---|
+| Claude Code | `/harness:init` | `claude --continue` |
+| Codex | `$harness:init` | `codex resume` |
+| Antigravity | Ask “Use the harness init skill to set up this project” | `agy --continue` |
 
-In Codex, type `$harness:init` instead. In Antigravity, ask for it: "use the harness init
-skill to set up this project". The rest of this page writes `/harness:init`.
+1. **Confirm the stack.** Describe it up front (e.g. `/harness:init CLI tool in Go`), confirm
+   what init detects, or choose from 2–3 suggestions for an empty repo.
+2. **Set the scope.** Define what belongs in v1, what data must stay intact and which
+   logic must live in one place. For a GUI, approve a clickable mockup first.
+3. **Sign off.** Review the proposed rules, commands and 10–15 pass/fail criteria.
+   Only then does init freeze the spec, finish the scaffold and run the gate.
 
-How it settles on the stack:
-
-1. If you typed one after the command, it uses that.
-2. Otherwise it scans the existing repo and asks you to confirm what it found.
-3. On an empty repo, it suggests 2-3 stacks and you pick one.
-
-It then asks you a short set of questions:
-
-- **Scope**: what is in v1, and what is explicitly out.
-- **Correctness core**: what data must never be corrupted, and what logic must exist
-  exactly once.
-- **Acceptance**: 10-15 pass/fail criteria for v1. It drafts them; you approve them.
-
-Nothing frozen is written until you sign off. When it finishes, the gate passes on the
-fresh scaffold. **Restart the tool before your first task** so it loads the role
-sub-agents. `claude --continue`, `codex resume` and `agy --continue` keep the conversation.
+**Codex users** — Allow rules run matching commands **outside the sandbox**.
+Codex ignores the write guard until you trust the project and review the hook in `/hooks`.
 
 ## What you get
 
-```
-SPEC.md                  frozen v1, written only after your sign-off
-RULES.md                 ~10 red lines; each one that can be checked mechanically gets a gate grep
-harness/validate.sh      the gate (categories below)
-harness/context.md       ~30-line digest every sub-agent reads first
-harness/skills/          short SOPs: resume, run, build, test, validate
-harness/workflow/        the three-track workflow, 7 role contracts, the mockup starter
-docs/task-board.md       append-only board, one task active at a time
-docs/personas/           GUI projects only: who uses the app
-docs/mockups/index.html     GUI projects only: the v1 mockup you approved
-.github/workflows/       CI that sets up prerequisites, then runs the same gate
-```
-
-Plus the files your tool reads:
-
-| | Claude Code | Codex | Antigravity |
-|---|---|---|---|
-| index | `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` |
-| role sub-agents, generated from `workflow.yaml` | `.claude/agents/` | `.codex/agents/` | `.agents/agents/` |
-| write guard: reviewer, QA and the planning roles can't edit code | in each agent file | `.codex/hooks.json` | `.agents/harness-guard/` |
-| pre-approved commands | `.claude/settings.json` | `.codex/rules/harness.rules` | set in `/permissions` |
-
-**Several tools on one project.** List them in `harness/workflow/workflow.yaml`, for
-example `agent_tools: [claude, codex]`, and run `bash harness/sync-agents.sh`. The gate
-fails if any tool's agents drift from the workflow. Each tool has its own model table
-there (`tier_models`, `tier_models_codex`, `tier_models_antigravity`); edit it if your
-plan lacks a model.
-
-**On Codex, trust the project and review the hook in `/hooks`.** Codex skips a project's
-hooks until you do, so the write guard is off until then.
-
-On an empty repo it also writes a **walking skeleton**: the minimum code that gives every
-gate category something real to check, so the first pass means something.
-
-### The gate
-
-| category | checks |
+| In your repo | Purpose |
 |---|---|
-| A | build, typecheck, lint |
-| B | tests |
-| B2 | boots the real artifact and probes it (server: liveness route; CLI: smoke run; library: import) |
-| C | one grep per mechanically checkable rule |
-| D | the workflow files, role contracts and generated agents are in sync |
+| `SPEC.md` and `RULES.md` | Frozen v1 scope, acceptance criteria and roughly ten project rules |
+| `harness/validate.sh` | One gate for local work and GitHub Actions |
+| `harness/context.md` and `harness/skills/` | A short project guide and steps to resume, run, build, test and validate |
+| `harness/workflow/` | Three tracks, seven role contracts and a mockup starter |
+| `docs/task-board.md` and `docs/tasks/` | Append-only task history, decisions and verdicts |
+| `docs/personas/` and `docs/mockups/index.html` | GUI users and the approved v1 mockup |
 
-Missing prerequisites (database down, no `.env`) **fail** the gate. Nothing is ever
-skipped.
+In an empty repo, init adds a minimal runnable project and a real test so the gate has
+something to check. Missing prerequisites such as a required database or `.env` fail the gate.
 
-### Permission prompts
+## How a task flows
 
-The harness runs a lot of shell commands. To keep them from stopping for approval
-each time, init writes allow rules. In Claude Code they go into the project's
-`.claude/settings.json`:
+Start each session with `harness/skills/resume.md`. It checks Git, reads the board and
+runs the baseline gate with `--no-boot`. The main session acts as PM, keeps one task
+active and records its base commit and track in `docs/tasks/T-00X/task.md`.
 
-- One rule per harness script, e.g. `Bash(bash harness/validate.sh:*)`.
-- Read-only git: `git status`, `git log`, `git diff`.
-- Your stack's own commands (build, test, lint, run) and `scripts/init.sh` if it exists.
+```mermaid
+flowchart LR
+  T[Task] -->|screen or flow change| M[Mockup] -->|you approve| S[Spec or design]
+  T -->|no UI change| S
+  S --> D[Development]
+  D --> R[Review] -->|approve| G{Both pass?}
+  D --> Q[QA + full gate] -->|pass| G
+  G -->|yes| X[Done]
+  R -->|reject| D
+  Q -->|fail| D
+```
 
-Claude Code asks you before it writes the file, and you can review the rules in your
-sign-off. Things to know:
+This is the `fast` and `full` flow. `solo` goes straight from the edit to the full gate.
 
-- A rule matches one exact command text. The harness always runs scripts as
-  `bash harness/<script>.sh` from the repo root, one command at a time, because a
-  chained or piped command (`cd … &&`, `| tail`) needs every part allowed separately.
-- Project rules only apply after you trust the folder.
-- If your organization's managed settings use `allowManagedPermissionRulesOnly`,
-  project rules are ignored. Ask your admins to add the same rules to managed settings.
-
-In Codex the same rules go into `.codex/rules/harness.rules`. There, an allow rule also
-runs the command **outside the sandbox**, which the gate needs to reach databases and
-ports. Antigravity documents no project file for this, so init lists the commands for you
-to allow at Project scope in `/permissions`.
-
-## Daily workflow
-
-Start every session with `harness/skills/resume.md`. It checks git state, reads the task
-board, and runs a baseline `validate.sh --no-boot`. Git and the board are the source of
-truth, not chat memory.
-
-Each piece of work is a task `T-00X`. You act as PM in the main session: write
-`docs/tasks/T-00X/task.md`, and the track follows from fixed rules. Pick the simplest
-track that fits; a task can move up a track, never down.
-
-| track | when | stages |
+| Track | When to use it | Steps |
 |---|---|---|
-| `solo` | trivial mechanical change: a typo, a rename, a log level | main session only; the full gate is the verdict |
-| `fast` | **the default**: features and most bug fixes | spec → dev → review ∥ qa |
-| `full` | new endpoint, schema change, migration, edit to SPEC/RULES, cross-package contract, new external dependency | design → dev → review ∥ qa |
+| `solo` | Mechanical edit with no new behavior, such as a typo | Main session edits → full gate |
+| **`fast`** (default) | Bug fix or bounded feature | Spec → development → review + QA |
+| `full` | New endpoint, schema change, migration, frozen scope or rules change, cross-package contract change, new external dependency or service | Design → development → review + QA |
 
-On `fast` and `full`, the reviewer and QA run **in parallel**. A task is done only when
-both pass; if either fails, it goes back to dev and both run again.
+For screen or flow changes on `fast` and `full`, **approve the mockup before spec,
+design or code**. Review and QA run in parallel with sub-agents. Both must pass.
+If either fails, development resumes and both checks run again.
 
-Examples:
+The PM can promote a task, never demote it. Blockers go back to the owning stage.
+Log unrelated bugs on the board immediately, then schedule or defer them.
 
-- *T-004: users can export their trip history as CSV* → `fast`
-- *T-007: add `POST /transfers` moving balance between two accounts* → `full` (new endpoint)
-- *T-011: fix — refunds above the original charge are accepted* → `fast`. Write the
-  failing test first; it is the acceptance criterion.
+## Reference
 
-Bugs you notice mid-task are never fixed silently. They go into the board's *Bugs
-spotted* section right away, then become a task or are deferred.
+<details>
+<summary><b>Gate checks, test selection and reuse</b></summary>
 
-### The app boots once per task
+| Category | Check |
+|---|---|
+| A | Build, typecheck and lint |
+| B | Tests |
+| B2 | Run the real artifact and probe a server route, smoke-test a CLI or import a library |
+| C | One grep per mechanically checkable rule |
+| D | Check workflow files, role contracts and generated agents for drift |
 
-Booting the artifact is the slow check, so each stage runs only what it needs:
+Pass `--base <commit>` from the task to each gate run. Development uses `--no-boot`
+(A, B, C, D), review uses `--static` (A, C, D), and QA runs the full gate including B2.
+On `solo`, the main session runs the full gate. If A fails, the gate skips B and B2
+but still checks C and D.
 
-| stage | command | categories |
+B uses the stack’s dependency graph to test changes and all transitive dependents.
+It runs the whole suite if selection is unreliable, the base is missing or outside
+HEAD’s ancestry, or shared inputs such as lockfiles, setup or migrations change.
+CI supplies no base and runs everything.
+
+A passing test run stores a tree hash in `.git/`. QA can reuse it while code is unchanged
+(task notes don’t count). Use `--fresh` to force a rerun. QA also checks each acceptance
+criterion, its screens and direct consumers of the changed code.
+
+</details>
+
+<details>
+<summary><b>Tool files, multiple tools and running without sub-agents</b></summary>
+
+| File or setting | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| Project index | `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` |
+| Role agents | `.claude/agents/` | `.codex/agents/` | `.agents/agents/` |
+| Write guard | In each guarded agent file | `.codex/hooks.json` | `.agents/harness-guard/` |
+| Allowed commands | `.claude/settings.json` | `.codex/rules/harness.rules` | Project scope in `/permissions` |
+
+Tell init which tools your team uses. When both indexes exist, `CLAUDE.md` imports
+`@AGENTS.md`. To change agents later, edit `harness/workflow/workflow.yaml` and run
+`bash harness/sync-agents.sh`. The gate rejects stale agents.
+
+- Set `agent_tools: [claude, codex, antigravity]` with the tools you use. Adjust
+  `tier_models`, `tier_models_codex` or `tier_models_antigravity` for your plan.
+- Set `agent_tools: []` to remove generated agents on sync. The main session performs
+  each role in sequence, including review then QA. Stages, artifacts, approvals and
+  the gate stay the same. You lose independent review, per-role models and the write
+  guard. A fresh session before review can help.
+
+The guard restricts planning, UX, review and QA file writes to `docs/tasks/`.
+
+</details>
+
+<details>
+<summary><b>Permission prompts and sandbox access</b></summary>
+
+Review the proposed commands at sign-off. They cover individual harness scripts,
+stack commands and any generated setup script. Claude Code also gets read-only Git
+commands (`status`, `log`, `diff`).
+
+- **Claude Code** asks before writing settings. Run one command at a time from the
+  repo root, e.g. `bash harness/validate.sh`. Rules match command prefixes such as
+  `Bash(bash harness/validate.sh:*)`. Chains and pipes need separate matches for each
+  part. Trust the folder first. If `allowManagedPermissionRulesOnly` is set, admins
+  must add the rules to managed settings.
+- **Codex** allow rules run commands outside the sandbox. Setup and agent sync may
+  need approval to write under `.codex/` or `.agents/`.
+- **Antigravity** has no documented project file for allowed commands. Add the
+  commands init lists at Project scope in `/permissions`.
+
+</details>
+
+<details>
+<summary><b>Mockup approval, keyboard controls and multiple personas</b></summary>
+
+At init, describe each persona’s device, working conditions and tasks. Iterate on
+`docs/mockups/index.html` before acceptance criteria, frozen scope or stack installation.
+
+For UI tasks, the PM names personas in `task.md`. The UX designer builds a clickable,
+self-contained `docs/tasks/T-00X/mockup.html` at the intended viewport with real copy,
+error, empty and offline states. Small patches to existing screens with no new flow
+can skip the formal mockup stage. The main session edits a copy and still needs your
+visual approval before replacing the original.
+
+`check-mockup.sh` rejects external resources and unreachable screens. Each subsequent
+criterion needs a tag like `[screen: signoff]` or `[non-visual]`. Every screen needs
+coverage. QA walks the affected screens in the real app as the persona.
+
+| Review bar key | Action |
+|---|---|
+| `0` | List screens |
+| `←` / `→` | Previous / next screen |
+| `i` | Show screen info |
+| `.` | Toggle the bar |
+| `P` / `Shift+P` | Switch personas |
+
+Click an unwired area to highlight interactive elements. Headless screenshots hide
+the bar unless the URL includes `?bar`.
+
+For several personas, tag screens with `data-personas="parent kid"` and run
+`bash harness/split-mockup.sh`. Each generated file (e.g. `index-parent.html`) opens
+at that persona’s first screen and viewport. Edit only the combined source and rerun
+the split. Stale persona files fail the gate.
+
+</details>
+
+## Upgrade an existing project
+
+Updating the plugin leaves existing scaffolds unchanged. Start with a clean Git tree,
+update your plugin, then run the upgrade skill in the project.
+
+| Tool | Shell commands | In the project |
 |---|---|---|
-| dev | `validate.sh --no-boot` | A, B, C, D |
-| reviewer | `validate.sh --static` | A, C, D |
-| QA | `validate.sh` | all, including B2 (B reused if the code is unchanged since dev's run) |
+| Claude Code | `claude plugin marketplace update cs4dev`<br>`claude plugin update harness@cs4dev` | Restart or `/reload-plugins`, then `/harness:init upgrade` |
+| Codex | `codex plugin marketplace upgrade cs4dev` | `$harness:init upgrade` |
+| Antigravity | `agy plugin install https://github.com/cs4dev/harness-init` | Ask “Use harness init to upgrade the harness” |
 
-On `solo`, the main session runs the full gate.
+Upgrade merges workflow, role, helper script and mockup starter updates, regenerates
+agents and runs the gate. Review the resulting diff before committing. Project-owned
+files including `SPEC.md`, `RULES.md` and `harness/validate.sh` stay untouched.
 
-Tests run on the **affected** set, the way `nx affected` or `turbo --filter=...[ref]`
-do: every gate run on a task passes `--base <the task's base commit>`, and B runs the
-tests for what changed plus everything that depends on it, transitively. Change
-feature C, and C's tests run, along with feature A's if A imports C; feature B's don't.
-The selection comes from the stack's own tool (`pnpm --filter "...[base]"`,
-`vitest --changed`, `jest --changedSince`, `bun test --changed`, Nx, Turbo, Go's test
-cache). The gate falls back to the whole suite when it can't be sure: no base, a base
-that isn't an ancestor of HEAD, or a change to a shared input (lockfile, root config,
-test setup, schema/migrations, anything reached without an import). CI passes no base,
-so it always runs everything.
+<details>
+<summary>Local edits, merge conflicts and automatic plugin updates</summary>
 
-The test suite runs once per task as well. A passing run stamps a hash of the working
-tree in `.git/`. If the code hasn't changed since the dev's run, QA's full gate reuses
-that result (`--fresh` forces a re-run). Writing task notes doesn't count as a change.
-CI always runs everything.
+Upgrade uses the release tag or development commit in `harness/workflow/.harness-version`
+as the base for `git merge-file`, looking locally then on GitHub. It preserves local
+edits and asks about conflicts. Without a usable base, review a two-way diff together.
+See the [upgrade procedure](references/upgrade.md).
 
-QA tests the change, not the whole system. It works out a scope from the diff against
-the task's base commit: every acceptance criterion, the screens those criteria tag, and
-the direct consumers of the changed code. Anything outside that scope is left to the
-suite and CI.
+Claude Code’s third-party marketplace auto-update is off by default. Enable it in
+`/plugin` → Marketplaces → cs4dev → Enable auto-update.
 
-## GUI projects: mockup first
-
-For apps with a user interface, you shape the app in static HTML before anything
-expensive to change exists.
-
-**At init**, the interview also asks who uses the app. For a work-order app that might be
-a *field technician* (phone, gloves, patchy signal), a *dispatcher* (desktop, many jobs at
-once) and a *site contact* (opens an emailed link, approves work). Claude writes
-`docs/personas/*.md`, then builds `docs/mockups/index.html` as those personas. You click
-through it and ask for changes until you approve it. Only then are the acceptance
-criteria drafted, SPEC frozen, and the stack installed.
-
-**On every task that adds or changes a screen or flow:**
-
-```
-persona → mockup → (you approve) → spec → dev → review ∥ qa
-```
-
-- The PM names the persona(s) in `task.md`.
-- The `ux-designer` builds `docs/tasks/T-00X/mockup.html` as that persona: one
-  self-contained HTML file, clickable screen to screen, at the persona's viewport, with
-  real copy and the error, empty and offline states.
-- `check-mockup.sh` fails the mockup if it loads anything external or a screen can't be
-  reached.
-- No spec, design or code is written until you approve.
-- Every acceptance criterion in the spec is tagged with the screens that show it
-  (`AC-3 … [screen: signoff]`) or `[non-visual]`. The gate fails if one is untagged or a
-  screen is left uncovered.
-- QA later walks the real app through the screens the task touched, as the persona.
-
-**Reviewing a mockup.** Each mockup has a review bar at the bottom: a screens list, a
-persona switch, and ‹ n/N › navigation. Keys: `0` screens, `← →` step, `i` screen info,
-`.` hide the bar. Clicking something that isn't wired highlights what is. Headless
-screenshots hide the bar unless the URL has `?bar`.
-
-**Several personas.** The designer tags each screen with `data-personas="parent kid"`, and
-`split-mockup.sh` generates one file per persona (`index-parent.html`, `index-kid.html`, …),
-each starting on that persona's first screen at its viewport. `P` / `Shift+P` switch
-between them. Only edit the combined file; the gate fails if a generated file is stale.
-
-## Upgrading a harnessed project
-
-A scaffold is a one-time copy, so later plugin releases don't reach a project by
-themselves. Update the plugin:
-
-```sh
-claude plugin marketplace update cs4dev
-claude plugin update harness@cs4dev     # then restart, or /reload-plugins
-
-codex plugin marketplace upgrade cs4dev                     # Codex
-agy plugin install https://github.com/cs4dev/harness-init   # Antigravity: install again
-```
-
-Then, inside the project:
-
-```
-/harness:init upgrade
-```
-
-What upgrade does:
-
-- Refreshes only the generic machinery: `workflow.yaml`, the role contracts, the gate
-  helper scripts and the mockup starter. It then regenerates the role sub-agents.
-- Keeps your local edits to those files. It never touches SPEC, RULES or
-  `validate.sh`.
-- Re-runs the gate and leaves one diff for you to review and commit.
-- Needs a clean git tree.
-
-Each scaffold records its plugin release (for example `v2.3.1`) in
-`harness/workflow/.harness-version`. Upgrade fetches that release from GitHub and uses it
-for a 3-way merge (`git merge-file`). If the stamp is missing or the release can't be
-fetched (offline), it falls back to a 2-way diff that it walks through with you.
-
-To get releases automatically in Claude Code: `/plugin` → Marketplaces → cs4dev → Enable auto-update.
-It is off by default for third-party marketplaces.
-
-## Rules of thumb
-
-- The gate will block real work. That is the point: fix the work, not the gate.
-- B2 exists because "compiles" is not "runs".
-- Downstream stages never edit upstream artifacts. Blockers go back through the PM.
-
-See [skills/init/SKILL.md](skills/init/SKILL.md) for the full procedure.
+</details>
 
 ## Contributing
 
-Work from a clone and load it in place with `claude --plugin-dir .`, or
-`/plugin marketplace add ./` (a local marketplace is used without a cache copy).
+Load a clone with `claude --plugin-dir .` or `/plugin marketplace add ./`.
+Read the [init procedure](skills/init/SKILL.md) and [workflow](assets/workflow.yaml).
+Run `bash harness/validate.sh` with Python 3 and the Claude CLI installed.
+CI runs the same gate on Linux and macOS.
 
-The repo follows its own rule: a change is done when `bash harness/validate.sh` exits 0.
-The gate needs `python3` and the `claude` CLI (for `claude plugin validate`). It scaffolds
-throwaway repos and checks `scaffold.sh` output, that `validate-workflow.sh` rejects
-broken workflows, that the `validate.sh` template fails until it is filled in, and the
-plugin manifests and version stamps. CI runs the same gate on Linux and macOS.
+<details>
+<summary>Validation and release rules</summary>
 
-**Releases.** Plugin users only get an update when `version` in
-`.claude-plugin/plugin.json` changes (keep the root `plugin.json`, which Codex and
-Antigravity read, on the same version). The gate fails if shipped files (`skills/`,
-`assets/`, `scripts/`, `references/`) changed since the current version's tag, so any
-change to them needs a version bump. On merge to main, CI tags `v<version>`; that tag is
-what scaffolds record and what upgrade fetches.
+The gate checks throwaway scaffolds, rejection of broken workflows and unfinished
+gate templates, plugin manifests (`claude plugin validate`) and version stamps.
+
+Changes under `skills/`, `assets/`, `scripts/` or `references/` since the current
+release tag require a version bump. Keep `.claude-plugin/plugin.json` and the root
+`plugin.json` in sync so plugin users receive updates. On merge to main, CI tags
+`v<version>` for future scaffolds and upgrades.
+
+</details>

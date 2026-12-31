@@ -4,14 +4,15 @@
 # need judgment (SPEC, RULES, validate.sh, context.md, dev-map, skills SOPs, CI).
 #
 # Usage: scaffold.sh <target-dir> <project-name> [tools]
-#   tools: comma-separated claude (default), codex, antigravity → workflow.yaml agent_tools
+#   tools: comma-separated claude (default), codex, antigravity → workflow.yaml agent_tools;
+#          none → agent_tools: [] (no sub-agents)
 # Never clobbers: an existing file is skipped and reported (merge it by hand).
 set -uo pipefail
 
-[ $# -eq 2 ] || [ $# -eq 3 ] || { echo "usage: $0 <target-dir> <project-name> [claude,codex,antigravity]" >&2; exit 2; }
-TOOLS="${3:-claude}"
+[ $# -eq 2 ] || [ $# -eq 3 ] || { echo "usage: $0 <target-dir> <project-name> [claude,codex,antigravity | none]" >&2; exit 2; }
+TOOLS="${3:-claude}"; [ "$TOOLS" != none ] || TOOLS=""
 for t in $(printf '%s' "$TOOLS" | tr ',' ' '); do
-  case "$t" in claude|codex|antigravity) ;; *) echo "unknown tool '$t' (claude, codex, antigravity)" >&2; exit 2 ;; esac
+  case "$t" in claude|codex|antigravity) ;; *) echo "unknown tool '$t' (claude, codex, antigravity, or none alone)" >&2; exit 2 ;; esac
 done
 SKILL="$(cd "$(dirname "$0")/.." && pwd)"
 A="$SKILL/assets"

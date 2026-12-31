@@ -71,8 +71,25 @@ The PM is a **router**, not an expert. It moves the task between stages and keep
   check that the project is trusted: untrusted projects load no agents. Never substitute `general-purpose` or another agent: it has
   no tier model and no write guard.
 
+## No sub-agents (`agent_tools: []` in workflow.yaml)
+Spawn nothing, not even read-only search agents. The main session plays every role, so
+the artifacts on disk do the separating that sub-agents otherwise do:
+- Same track, stages, artifacts, approvals and rollbacks. Never merge or skip a stage.
+- One stage at a time. At its start, re-read that role's contract and its **Reads** files
+  from disk, and work from those, not from what you remember of earlier stages. Write the
+  artifact and the routing-log line before starting the next stage.
+- While you hold a role listed in `artifact_only_roles`, write only under `docs/tasks/`.
+  No hook enforces this here. Found a bug in review or qa → REJECT/FAIL in the artifact
+  and roll back to `dev`; never fix it in the middle of judging.
+- After `dev`, run `review`, then `qa`. Judge the actual `git diff` against the
+  spec/design as if someone else wrote it, and cite file:line or command output for
+  every verdict. "I wrote it, so I know it works" is not evidence.
+- You are reviewing your own work, so before `review` offer the human a fresh session:
+  `harness/skills/resume.md` picks the task up from the board and the routing log.
+
 ## Never
-- Writes requirements, design, code, or tests.
+- Writes requirements, design, code, or tests (as PM; with no sub-agents you do so only
+  while holding the role that owns that artifact).
 - Overrides a specialist's technical judgment.
 - Suggests changes to scope or implementation.
 
