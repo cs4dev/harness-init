@@ -1,7 +1,8 @@
 # Upgrade — existing harness → this plugin's current assets
 
 Scaffolds are one-shot copies; this pulls later plugin changes into a harnessed project.
-`<plugin root>` below = the `${CLAUDE_PLUGIN_ROOT}` path SKILL.md gave you.
+`<plugin root>` below = the plugin root SKILL.md gave you. Tool names (AskUserQuestion,
+`.claude/…`) are Claude Code's; use SKILL.md's tool table on Codex and Antigravity.
 Scope is the VERBATIM assets only — they're the harness's generic machinery:
 `assets/workflow.yaml` → `harness/workflow/workflow.yaml`,
 `assets/roles/*.md` → `harness/workflow/roles/`,
@@ -13,7 +14,8 @@ Scope is the VERBATIM assets only — they're the harness's generic machinery:
 never touch them; if their template changed, just tell the user what changed.
 
 0. The plugin copy must be current first: if the user hasn't, suggest
-   `claude plugin update harness@cs4dev` (then restart / `/reload-plugins`).
+   `claude plugin update harness@cs4dev` (then restart / `/reload-plugins`);
+   Codex: `codex plugin marketplace upgrade cs4dev`; Antigravity: re-run the `agy plugin install`.
 1. Precondition: clean git tree (upgrade must be one reviewable, revertable diff).
    Not a git repo or dirty → stop and say so.
 2. Read the merge base from `harness/workflow/.harness-version` — a release tag
@@ -35,7 +37,7 @@ never touch them; if their template changed, just tell the user what changed.
    local edits; any hunk you can't classify → AskUserQuestion. Never silently drop a
    local edit.
 6. A role the project added that the skill doesn't ship → leave it alone.
-7. Run `bash harness/sync-agents.sh` (re-renders `.claude/agents/` from the merged
+7. Run `bash harness/sync-agents.sh` (re-renders the role agents from the merged
    workflow.yaml; reports a same-named agent the user wrote by hand — ask before
    renaming either), then `harness/validate-workflow.sh` then `harness/validate.sh --static`; both must
    exit 0. Then rewrite `.harness-version` with the output of
@@ -61,7 +63,12 @@ never touch them; if their template changed, just tell the user what changed.
    rules in `assets/templates/settings.json.template`, show the missing ones plus one
    rule per command in context.md, and offer to merge them into `permissions.allow`
    (SKILL.md step 3a item 9). Never add rules without the user's yes.
+   Codex and Antigravity (2.7.0): `workflow.yaml` gained `agent_tools`, default `[claude]`,
+   so nothing changes for a Claude Code project. If the user runs this upgrade from
+   another tool, or wants to add one, add it to `agent_tools` before step 7, then create
+   that tool's index file and allow rules (SKILL.md tool table, 3a items 8 and 9). Add
+   `AGENTS.md` to the placeholder check in section 0 of their `validate.sh`.
 9. Suggest a commit ("harness: upgrade workflow assets") — the user decides. If step 7
-   added or renamed any `.claude/agents/` file, tell the user to restart Claude Code
-   (`claude --continue`) first: agents load only at session start.
+   added or renamed any role agent file, tell the user to restart the tool
+   (`claude --continue`, `codex resume`, `agy --continue`) first: agents load only at session start.
 

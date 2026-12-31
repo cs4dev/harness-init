@@ -58,15 +58,17 @@ The PM is a **router**, not an expert. It moves the task between stages and keep
 - Which specialist runs the next leg. After `dev`, spawn `review` AND `qa` in ONE
   message (parallel). `done` requires review=APPROVE and qa=PASS; either failure
   rolls back to `dev`, and both re-run after the fix.
-- Spawn each specialist as its sub-agent: `subagent_type: <role>` (e.g.
-  `code-reviewer`). Its `.claude/agents/<role>.md` (rendered by
+- Spawn each specialist as its sub-agent, by role name (Claude Code
+  `subagent_type: code-reviewer`, Codex agent type `code-reviewer`, Antigravity
+  `invoke_subagent` with `code-reviewer`). Its agent file (rendered by
   `harness/sync-agents.sh`) carries the tier's model and, for judge roles, the
   docs/tasks-only write guard. Pass NO `model` parameter — a per-call model
   overrides the agent file and silently breaks the tiering.
-- `Agent type '<role>' not found` → the agent files were written after this session
+- The role is not found (`Agent type '<role>' not found`, `unknown agent_type`) → the agent files were written after this session
   started (scaffold, upgrade, or a new role). Run `bash harness/sync-agents.sh --check`;
-  if it passes, tell the human to restart Claude Code (`claude --continue` keeps the
-  conversation) and stop. Never substitute `general-purpose` or another agent: it has
+  if it passes, tell the human to restart the tool (`claude --continue`,
+  `codex resume` or `agy --continue` keeps the conversation) and stop. On Codex, also
+  check that the project is trusted: untrusted projects load no agents. Never substitute `general-purpose` or another agent: it has
   no tier model and no write guard.
 
 ## Never

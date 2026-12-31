@@ -158,7 +158,11 @@ model_tiers:
   code-reviewer: medium  # judges against artifacts + static gate; QA backstops behavior
   qa-tester: heavy
 
-# Tier → model. Rendered into each role's .claude/agents/<role>.md by
+# Tools this project is worked on with: claude, codex, antigravity. Each one gets its
+# own agent files from harness/sync-agents.sh; add a tool, then re-run it.
+agent_tools: [claude]
+
+# Tier → model, one block per tool. Rendered into each role's agent file by
 # harness/sync-agents.sh — the agent file, not the PM, carries the model. Swap per
 # tool/budget, then re-run sync-agents.sh (the gate fails until you do).
 # pm tier is advisory: the PM is the main session, its model is the user's pick.
@@ -166,9 +170,16 @@ tier_models:
   light: haiku
   medium: sonnet
   heavy: opus
+tier_models_codex:
+  light: gpt-6-luna
+  medium: gpt-6.2-sol
+  heavy: gpt-6.3-astra
+tier_models_antigravity:   # Antigravity takes only flash, pro or inherit here
+  light: flash
+  medium: flash
+  heavy: pro
 
-# Roles that write ONLY their artifact: their agent file gets a PreToolUse hook
-# blocking Write/Edit outside docs/tasks/. Judges judge; the developer owns code.
+# Roles that write ONLY their artifact: a pre-tool hook blocks their file writes outside docs/tasks/. Judges judge; the developer owns code.
 artifact_only_roles: [requirements-analyst, solution-architect, ux-designer, code-reviewer, qa-tester]
 
 artifacts_dir: docs/tasks

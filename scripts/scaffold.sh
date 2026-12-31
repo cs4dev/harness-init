@@ -3,11 +3,16 @@
 # templates into a target repo in one shot, so the model only writes the files that
 # need judgment (SPEC, RULES, validate.sh, context.md, dev-map, skills SOPs, CI).
 #
-# Usage: scaffold.sh <target-dir> <project-name>
+# Usage: scaffold.sh <target-dir> <project-name> [tools]
+#   tools: comma-separated claude (default), codex, antigravity → workflow.yaml agent_tools
 # Never clobbers: an existing file is skipped and reported (merge it by hand).
 set -uo pipefail
 
-[ $# -eq 2 ] || { echo "usage: $0 <target-dir> <project-name>" >&2; exit 2; }
+[ $# -eq 2 ] || [ $# -eq 3 ] || { echo "usage: $0 <target-dir> <project-name> [claude,codex,antigravity]" >&2; exit 2; }
+TOOLS="${3:-claude}"
+for t in $(printf '%s' "$TOOLS" | tr ',' ' '); do
+  case "$t" in claude|codex|antigravity) ;; *) echo "unknown tool '$t' (claude, codex, antigravity)" >&2; exit 2 ;; esac
+done
 SKILL="$(cd "$(dirname "$0")/.." && pwd)"
 A="$SKILL/assets"
 T="$1"; NAME="$2"
@@ -28,7 +33,11 @@ put() {  # put <src> <dest-rel> [exec] — copy, filling {{PROJECT_NAME}}
 }
 
 printf '=== Verbatim assets ===\n'
-put "$A/workflow.yaml" harness/workflow/workflow.yaml
+wf=harness/workflow/workflow.yaml; had_wf=0; [ -e "$T/$wf" ] && had_wf=1
+put "$A/workflow.yaml" "$wf"
+if [ "$had_wf" -eq 0 ] && [ "$TOOLS" != claude ]; then
+  sed -E "s/^agent_tools: .*/agent_tools: [$(printf '%s' "$TOOLS" | sed 's/,/, /g')]/" "$T/$wf" > "$T/$wf.tmp" && mv "$T/$wf.tmp" "$T/$wf"
+fi
 for r in "$A"/roles/*.md; do put "$r" "harness/workflow/roles/$(basename "$r")"; done
 put "$A/validate-workflow.sh" harness/validate-workflow.sh exec
 put "$A/sync-agents.sh" harness/sync-agents.sh exec

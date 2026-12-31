@@ -6,7 +6,11 @@
 
 <p align="center"><em>A task is done when the gate exits 0, not when someone says it is.</em></p>
 
-`harness` is a Claude Code plugin. Its one skill, `/harness:init`, adds a harness to any
+<p align="center">
+  <b>Claude Code</b> · <b>Codex</b> · <b>Antigravity</b> (the successor to Gemini CLI)
+</p>
+
+`harness` is a plugin for AI coding tools. Its one skill, `init`, adds a harness to any
 project. A harness is the set of files that keeps AI-written code honest:
 
 - **SPEC.md**: the v1 scope, frozen after you sign it off.
@@ -16,34 +20,51 @@ project. A harness is the set of files that keeps AI-written code honest:
   pass each task along a fixed relay.
 
 The idea behind it: **you own the harness, the AI writes the code.** The harness lives in
-git, not in chat memory, so it outlasts any single session.
+git, not in chat memory, so it outlasts any single session, and any single tool.
 
 ## Install
 
-Requires Claude Code 2.1.275 or later. In a Claude Code session:
+**Claude Code** (2.1.275 or later), in a session:
 
 ```
 /plugin install harness --marketplace cs4dev/harness-init
 ```
 
-Or from the shell:
+or from the shell:
 
 ```sh
 claude plugin marketplace add cs4dev/harness-init
 claude plugin install harness@cs4dev     # add --scope project to share it via the repo
 ```
 
-Then restart Claude Code or run `/reload-plugins`.
+**Codex:**
+
+```sh
+codex plugin marketplace add cs4dev/harness-init
+codex plugin add harness@cs4dev
+```
+
+**Antigravity:**
+
+```sh
+agy plugin install https://github.com/cs4dev/harness-init
+```
+
+Then restart the tool. Gemini CLI itself is not supported: Google moved individual users
+to Antigravity in June 2026.
 
 ## Quick start
 
-Run the skill once per project, in the project's root:
+Run the skill once per project, in the project's root. In Claude Code:
 
 ```
 /harness:init web app, pnpm monorepo + Fastify + tRPC + React 19
 /harness:init CLI tool in Go
 /harness:init                 # existing repo: it detects the stack and asks you to confirm
 ```
+
+In Codex, type `$harness:init` instead. In Antigravity, ask for it: "use the harness init
+skill to set up this project". The rest of this page writes `/harness:init`.
 
 How it settles on the stack:
 
@@ -59,8 +80,8 @@ It then asks you a short set of questions:
 - **Acceptance**: 10-15 pass/fail criteria for v1. It drafts them; you approve them.
 
 Nothing frozen is written until you sign off. When it finishes, the gate passes on the
-fresh scaffold. **Restart Claude Code before your first task**: the role sub-agents only
-load at session start. `claude --continue` restarts and keeps the conversation.
+fresh scaffold. **Restart the tool before your first task** so it loads the role
+sub-agents. `claude --continue`, `codex resume` and `agy --continue` keep the conversation.
 
 ## What you get
 
@@ -71,13 +92,29 @@ harness/validate.sh      the gate (categories below)
 harness/context.md       ~30-line digest every sub-agent reads first
 harness/skills/          short SOPs: resume, run, build, test, validate
 harness/workflow/        the three-track workflow, 7 role contracts, the mockup starter
-.claude/agents/          one sub-agent per role, generated from workflow.yaml
-.claude/settings.json    pre-approves the harness scripts and your stack's commands
 docs/task-board.md       append-only board, one task active at a time
 docs/personas/           GUI projects only: who uses the app
 docs/mockups/index.html     GUI projects only: the v1 mockup you approved
 .github/workflows/       CI that sets up prerequisites, then runs the same gate
 ```
+
+Plus the files your tool reads:
+
+| | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| index | `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` |
+| role sub-agents, generated from `workflow.yaml` | `.claude/agents/` | `.codex/agents/` | `.agents/agents/` |
+| write guard: reviewer, QA and the planning roles can't edit code | in each agent file | `.codex/hooks.json` | `.agents/harness-guard/` |
+| pre-approved commands | `.claude/settings.json` | `.codex/rules/harness.rules` | set in `/permissions` |
+
+**Several tools on one project.** List them in `harness/workflow/workflow.yaml`, for
+example `agent_tools: [claude, codex]`, and run `bash harness/sync-agents.sh`. The gate
+fails if any tool's agents drift from the workflow. Each tool has its own model table
+there (`tier_models`, `tier_models_codex`, `tier_models_antigravity`); edit it if your
+plan lacks a model.
+
+**On Codex, trust the project and review the hook in `/hooks`.** Codex skips a project's
+hooks until you do, so the write guard is off until then.
 
 On an empty repo it also writes a **walking skeleton**: the minimum code that gives every
 gate category something real to check, so the first pass means something.
@@ -98,7 +135,8 @@ skipped.
 ### Permission prompts
 
 The harness runs a lot of shell commands. To keep them from stopping for approval
-each time, init writes allow rules into the project's `.claude/settings.json`:
+each time, init writes allow rules. In Claude Code they go into the project's
+`.claude/settings.json`:
 
 - One rule per harness script, e.g. `Bash(bash harness/validate.sh:*)`.
 - Read-only git: `git status`, `git log`, `git diff`.
@@ -113,6 +151,11 @@ sign-off. Things to know:
 - Project rules only apply after you trust the folder.
 - If your organization's managed settings use `allowManagedPermissionRulesOnly`,
   project rules are ignored. Ask your admins to add the same rules to managed settings.
+
+In Codex the same rules go into `.codex/rules/harness.rules`. There, an allow rule also
+runs the command **outside the sandbox**, which the gate needs to reach databases and
+ports. Antigravity documents no project file for this, so init lists the commands for you
+to allow at Project scope in `/permissions`.
 
 ## Daily workflow
 
@@ -224,6 +267,9 @@ themselves. Update the plugin:
 ```sh
 claude plugin marketplace update cs4dev
 claude plugin update harness@cs4dev     # then restart, or /reload-plugins
+
+codex plugin marketplace upgrade cs4dev                     # Codex
+agy plugin install https://github.com/cs4dev/harness-init   # Antigravity: install again
 ```
 
 Then, inside the project:
@@ -235,7 +281,7 @@ Then, inside the project:
 What upgrade does:
 
 - Refreshes only the generic machinery: `workflow.yaml`, the role contracts, the gate
-  helper scripts and the mockup starter. It then regenerates `.claude/agents/`.
+  helper scripts and the mockup starter. It then regenerates the role sub-agents.
 - Keeps your local edits to those files. It never touches SPEC, RULES or
   `validate.sh`.
 - Re-runs the gate and leaves one diff for you to review and commit.
@@ -246,7 +292,7 @@ Each scaffold records its plugin release (for example `v2.3.1`) in
 for a 3-way merge (`git merge-file`). If the stamp is missing or the release can't be
 fetched (offline), it falls back to a 2-way diff that it walks through with you.
 
-To get releases automatically: `/plugin` → Marketplaces → cs4dev → Enable auto-update.
+To get releases automatically in Claude Code: `/plugin` → Marketplaces → cs4dev → Enable auto-update.
 It is off by default for third-party marketplaces.
 
 ## Rules of thumb
@@ -269,7 +315,8 @@ broken workflows, that the `validate.sh` template fails until it is filled in, a
 plugin manifests and version stamps. CI runs the same gate on Linux and macOS.
 
 **Releases.** Plugin users only get an update when `version` in
-`.claude-plugin/plugin.json` changes. The gate fails if shipped files (`skills/`,
+`.claude-plugin/plugin.json` changes (keep the root `plugin.json`, which Codex and
+Antigravity read, on the same version). The gate fails if shipped files (`skills/`,
 `assets/`, `scripts/`, `references/`) changed since the current version's tag, so any
 change to them needs a version bump. On merge to main, CI tags `v<version>`; that tag is
 what scaffolds record and what upgrade fetches.
