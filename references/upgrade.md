@@ -66,7 +66,8 @@ never touch them; if their template changed, just tell the user what changed.
    Codex and Antigravity (2.7.0): `workflow.yaml` gained `agent_tools`, default `[claude]`,
    so nothing changes for a Claude Code project. If the user runs this upgrade from
    another tool, or wants to add one, add it to `agent_tools` before step 7, then create
-   that tool's index file and allow rules (SKILL.md tool table, 3a items 8 and 9). Add
+   that tool's index file and allow rules (SKILL.md tool table, 3a items 8 and 9).
+   (`agent_tools: []` turns sub-agents off.) Add
    `AGENTS.md` to the placeholder check in section 0 of their `validate.sh`.
 9. Suggest a commit ("harness: upgrade workflow assets") — the user decides. If step 7
    added or renamed any role agent file, tell the user to restart the tool

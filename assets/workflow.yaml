@@ -114,7 +114,8 @@ rules:
   - The PM routes and logs only — no requirements/design/code/test opinions.
   - A stage is complete only when its artifact is written AND (for dev) the gate passes
     at that stage's level (see boot budget below).
-  - review and qa are independent and run in parallel (spawn both in ONE message).
+  - review and qa are independent and run in parallel (spawn both in ONE message;
+    with agent_tools: [] the main session runs review, then qa).
     `done` requires review=APPROVE AND qa=PASS; if either fails, PM rolls back to dev
     and BOTH re-run after the fix.
   - Boot budget — ONE boot per task. The boot probe (B2) is the slowest check, so it
@@ -160,6 +161,9 @@ model_tiers:
 
 # Tools this project is worked on with: claude, codex, antigravity. Each one gets its
 # own agent files from harness/sync-agents.sh; add a tool, then re-run it.
+# [] = no sub-agents: the main session plays every role itself, one stage at a time
+# (roles/pm.md, "No sub-agents"). Same stages, artifacts and gate; no per-role model or
+# write guard, and review/qa lose their independence.
 agent_tools: [claude]
 
 # Tier → model, one block per tool. Rendered into each role's agent file by

@@ -45,6 +45,12 @@ Ask whether teammates use another of these tools. If so pass a comma-separated l
 (`claude,codex`) and produce each tool's files. With both index files, `AGENTS.md` holds
 the content and `CLAUDE.md` is the single line `@AGENTS.md`.
 
+**No sub-agents.** When the human wants none (or the tool can't run them), pass `none` as
+`<tools>`: it writes `agent_tools: []`, and the main session plays each role in turn
+(`roles/pm.md`, "No sub-agents"). Still write the index file and allow rules for the tool
+in use. Sub-agents stay the default; say what is lost: independent review, per-role
+models, the write guard. Skip step 4's restart, there are no agents to load.
+
 Codex keeps `.codex/` and `.agents/` read-only in its sandbox: run scaffold.sh and
 sync-agents.sh, and write files there, with an approval request to run outside it.
 Codex also skips `.codex/hooks.json` until the human trusts it: tell them to trust the
@@ -324,7 +330,8 @@ every other file is independent once the sign-off is in. So:
   opens it for the human to SEE (`open …#<screen>`), and on approval promotes the copy
   over `docs/mockups/index.html` and logs `CHANGELOG.md` (`roles/ux-designer.md`,
   "Patching"). A new screen or flow is never a patch.
-- After dev, spawn reviewer and QA IN PARALLEL (one message, two sub-agents). Done
+- After dev, spawn reviewer and QA IN PARALLEL (one message, two sub-agents; with
+  `agent_tools: []`, play review then QA yourself). Done
   requires both verdicts; either failure rolls back to dev and both re-run.
 - Every gate run on a task passes `--base <task.md Base>`: tests run only on the
   AFFECTED set (changed + dependents), falling back to the whole suite on no base, a
