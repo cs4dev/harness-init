@@ -223,7 +223,17 @@ edit "$d/harness/workflow/workflow.yaml" 's/^agent_tools: .*/agent_tools: [claud
 expect fail "agents of a dropped tool are drift" bash "$d/harness/sync-agents.sh" --check
 expect pass "re-sync removes them" bash "$d/harness/sync-agents.sh"
 ls "$d/.codex/agents"/*.toml >/dev/null 2>&1 && bad "dropped tool's agents remain" || ok "dropped tool's agents gone"
-edit "$d/harness/workflow/workflow.yaml" '/^agent_tools:/d'
+edit "$d/harness/workflow/workflow.yaml" 's/^agent_tools: .*/agent_tools: []/'
+expect fail "agent_tools: [] with agents still on disk is drift" bash "$d/harness/sync-agents.sh" --check
+expect pass "re-sync removes every generated agent" bash "$d/harness/sync-agents.sh"
+[ -z "$(ls "$d/.claude/agents")" ] && ok "no agents left" || bad "agents left with agent_tools: []"
+expect pass "workflow gate passes without sub-agents" bash "$d/harness/validate-workflow.sh"
+d="$TMP/f3"; mkdir -p "$d"
+expect pass "scaffold none" bash scripts/scaffold.sh "$d" demo none
+grep -q '^agent_tools: \[\]' "$d/harness/workflow/workflow.yaml" && [ ! -e "$d/.claude" ] && [ ! -e "$d/.codex" ] && [ ! -e "$d/.agents" ] \
+  && ok "scaffold none: agent_tools: [], no agent files" || bad "scaffold none left agent files or the wrong agent_tools"
+expect fail "scaffold rejects none mixed with a tool" bash scripts/scaffold.sh "$d" demo none,claude
+edit "$d/harness/workflow/workflow.yaml" '/^agent_tools:/d'; bash "$d/harness/sync-agents.sh" >/dev/null 2>&1
 expect pass "no agent_tools line (pre-2.7 workflow) → claude" bash "$d/harness/sync-agents.sh" --check
 
 printf '\n=== F. check-mockup.sh ===\n'

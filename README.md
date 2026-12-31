@@ -113,6 +113,12 @@ fails if any tool's agents drift from the workflow. Each tool has its own model 
 there (`tier_models`, `tier_models_codex`, `tier_models_antigravity`); edit it if your
 plan lacks a model.
 
+**No sub-agents.** Tell init you don't want any, or set `agent_tools: []` and run
+`bash harness/sync-agents.sh`, which removes the generated agents. The main session then
+plays each role in turn, with the same stages, artifacts and gate. You lose three things:
+review by a separate agent, a model per role, and the write guard. The gate is unchanged,
+and you can start a fresh session before review to get some independence back.
+
 **On Codex, trust the project and review the hook in `/hooks`.** Codex skips a project's
 hooks until you do, so the write guard is off until then.
 
