@@ -268,3 +268,7 @@ release tag require a version bump. Keep `.claude-plugin/plugin.json` and the ro
 `v<version>` for future scaffolds and upgrades.
 
 </details>
+
+## License
+
+[MIT](LICENSE)
